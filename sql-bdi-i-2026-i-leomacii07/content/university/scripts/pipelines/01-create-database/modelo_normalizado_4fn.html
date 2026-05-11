@@ -1,0 +1,138 @@
+
+<style>
+#erd svg { max-width: 100%; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--color-text-secondary); }
+.leg-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+</style>
+<div id="erd" style="padding: 4px 0;"></div>
+<div class="legend">
+  <span><span class="leg-dot" style="background:#3B8BD4;opacity:.5"></span>Entidades originales</span>
+  <span><span class="leg-dot" style="background:#1D9E75;opacity:.6"></span>Tablas nuevas / corregidas</span>
+  <span><span class="leg-dot" style="background:#D85A30;opacity:.5"></span>Pivotes M:N</span>
+</div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Anthropic Sans", sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '12px',
+    fontFamily: '"Anthropic Sans", sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+    primaryColor: dark ? '#0C447C' : '#B5D4F4',
+    primaryTextColor: dark ? '#c2c0b6' : '#3d3d3a',
+    primaryBorderColor: dark ? '#185FA5' : '#378ADD',
+    secondaryColor: dark ? '#085041' : '#9FE1CB',
+    tertiaryColor: dark ? '#3C3489' : '#EEEDFE',
+  },
+});
+
+const diagram = `erDiagram
+  Facultades {
+    int id PK
+    varchar nombre
+  }
+  Carreras {
+    int id PK
+    varchar nombre
+    int id_facultad FK
+  }
+  Cursos {
+    int id PK
+    varchar nombre
+    int id_facultad FK
+  }
+  Horarios {
+    int id PK
+    varchar dia
+    varchar hora_inicio
+    varchar hora_fin
+  }
+  Salones {
+    int id PK
+    varchar nombre
+    int id_edificio FK
+  }
+  Edificios {
+    int id PK
+    varchar nombre
+  }
+  Calendario_Cursos {
+    int id PK
+    int id_curso FK
+    int id_horario FK
+    int id_salon FK
+    int id_profesor FK
+    int cupo
+  }
+  Cursos_Carreras {
+    int id_curso FK
+    int id_carrera FK
+    int semestre_pensum
+  }
+  Roles {
+    int id PK
+    varchar nombre
+  }
+  Usuarios {
+    int id PK
+    varchar nombre
+    varchar apellido
+    int id_rol FK
+  }
+  Carreras_Estudiantes {
+    int id_carrera FK
+    int id_usuario FK
+    int semestre_actual
+  }
+  Cursos_Estudiantes {
+    int id_calendario FK
+    int id_usuario FK
+  }
+
+  Facultades ||--o{ Carreras : tiene
+  Facultades ||--o{ Cursos : oferta
+  Carreras ||--o{ Cursos_Carreras : incluye
+  Cursos ||--o{ Cursos_Carreras : pertenece
+  Cursos ||--o{ Calendario_Cursos : programa
+  Horarios ||--o{ Calendario_Cursos : define
+  Salones ||--o{ Calendario_Cursos : asigna
+  Edificios ||--o{ Salones : contiene
+  Roles ||--o{ Usuarios : clasifica
+  Usuarios ||--o{ Carreras_Estudiantes : matriculado
+  Carreras ||--o{ Carreras_Estudiantes : tiene
+  Usuarios ||--o{ Cursos_Estudiantes : toma
+  Calendario_Cursos ||--o{ Cursos_Estudiantes : registra
+`;
+
+const { svg } = await mermaid.render('erd-svg', diagram);
+document.getElementById('erd').innerHTML = svg;
+
+document.querySelectorAll('#erd svg.erDiagram .node').forEach(node => {
+  const firstPath = node.querySelector('path[d]');
+  if (!firstPath) return;
+  const d = firstPath.getAttribute('d');
+  const nums = d.match(/-?[\d.]+/g)?.map(Number);
+  if (!nums || nums.length < 8) return;
+  const xs = [nums[0], nums[2], nums[4], nums[6]];
+  const ys = [nums[1], nums[3], nums[5], nums[7]];
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', x); rect.setAttribute('y', y);
+  rect.setAttribute('width', w); rect.setAttribute('height', h);
+  rect.setAttribute('rx', '8');
+  for (const a of ['fill', 'stroke', 'stroke-width', 'class', 'style']) {
+    if (firstPath.hasAttribute(a)) rect.setAttribute(a, firstPath.getAttribute(a));
+  }
+  firstPath.replaceWith(rect);
+});
+document.querySelectorAll('#erd svg.erDiagram .row-rect-odd path, #erd svg.erDiagram .row-rect-even path').forEach(p => {
+  p.setAttribute('stroke', 'none');
+});
+</script>
